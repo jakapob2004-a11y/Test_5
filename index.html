@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Carbon Footprint Calculator - Silpakorn University</title>
+  <link rel="stylesheet" href="style_dashboard.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="header">
+    <div class="header-content">
+      <div class="logo-section">
+        <div class="logo-placeholder">🎓</div>
+        <div>
+          <h1>ระบบคำนวณคาร์บอนฟุตพริ้นท์</h1>
+          <p>Carbon Footprint for Organization (CFO)</p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <div class="container">
+
+    <!-- User Type Selection -->
+    <div class="user-selection" id="userSelection">
+      <h2>👤 เลือกประเภทผู้ใช้งาน</h2>
+      <div class="user-cards">
+        <div class="user-card" onclick="selectUserType('student')">
+          <div class="user-icon">🎓</div>
+          <h3>นักเรียน / นักศึกษา</h3>
+          <p>คำนวณการปล่อยก๊าซจากการเดินทาง</p>
+          <button class="btn btn-primary">เข้าใช้งาน →</button>
+        </div>
+
+        <div class="user-card" onclick="selectUserType('admin')">
+          <div class="user-icon">👨‍💼</div>
+          <h3>เจ้าหน้าที่ / ผู้ดูแล</h3>
+          <p>คำนวณ CFO ขององค์กร (3 Scopes)</p>
+          <button class="btn btn-success">เข้าใช้งาน →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================
+         STUDENT SECTION
+         ============================================ -->
+    <div class="hidden student-section" id="studentSection">
+      <div class="card">
+        <div class="section-header">
+          <h2>🎓 คำนวณคาร์บอนฟุตพริ้นท์จากการเดินทาง (นักเรียน/นักศึกษา)</h2>
+          <button class="btn btn-secondary btn-sm" onclick="backToHome()">← กลับหน้าหลัก</button>
+        </div>
+
+        <div class="info-box">
+          <h3>ℹ️ คำแนะนำการใช้งาน</h3>
+          <ul>
+            <li>กรอกข้อมูลการเดินทางของคุณในแต่ละวัน</li>
+            <li>ระบุระยะทาง (กิโลเมตร) และจำนวนวันต่อเดือน</li>
+            <li>ระบบจะคำนวณการปล่อยก๊าซเรือนกระจกให้อัตโนมัติ</li>
+          </ul>
+        </div>
+
+        <!-- Embedded Calculator -->
+        <div class="calculator-embed">
+          <iframe 
+            src="https://jade-sunshine-0a994d.netlify.app/" 
+            width="100%" 
+            height="800" 
+            frameborder="0"
+            id="studentCalculatorFrame">
+          </iframe>
+        </div>
+
+        <!-- Result Display -->
+        <div id="studentCommuteResult" class="hidden">
+          <h3>📊 ผลการคำนวณ</h3>
+          <div id="studentCommuteContent"></div>
+          
+          <div class="button-group">
+            <button class="btn btn-success" onclick="saveStudentData()">
+              💾 บันทึกข้อมูล
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+        <!-- Dashboard Summary (from API) -->
+        <div id="studentDashboard" class="student-dashboard">
+          <div class="dashboard-header">
+            <h3>📈 Dashboard สรุป (ดึงจาก API)</h3>
+            <div class="dashboard-controls">
+              <label>ปี (ค.ศ.) 
+                <input type="number" id="studentDashYear" min="2000" step="1" style="width: 110px;">
+              </label>
+              <label>เดือน 
+                <select id="studentDashMonth" style="width: 140px;">
+                  <option value="1">มกราคม</option>
+                  <option value="2">กุมภาพันธ์</option>
+                  <option value="3">มีนาคม</option>
+                  <option value="4">เมษายน</option>
+                  <option value="5">พฤษภาคม</option>
+                  <option value="6">มิถุนายน</option>
+                  <option value="7">กรกฎาคม</option>
+                  <option value="8">สิงหาคม</option>
+                  <option value="9">กันยายน</option>
+                  <option value="10">ตุลาคม</option>
+                  <option value="11">พฤศจิกายน</option>
+                  <option value="12">ธันวาคม</option>
+                </select>
+              </label>
+              <button class="btn btn-info btn-sm" onclick="refreshStudentDashboard()">🔄 รีเฟรช</button>
+            </div>
+          </div>
+
+          <div class="dash-cards">
+            <div class="dash-card">
+              <div class="dash-title">ระยะทางรวม</div>
+              <div class="dash-value"><span id="dashTotalDistance">0.00</span></div>
+              <div class="dash-unit">km/เดือน</div>
+            </div>
+            <div class="dash-card">
+              <div class="dash-title">การปล่อยรวม</div>
+              <div class="dash-value"><span id="dashTotalCO2">0.00</span></div>
+              <div class="dash-unit">kgCO2e/เดือน</div>
+            </div>
+          </div>
+
+          <div class="dash-by-vehicle">
+            <h4>🚗 แยกตามยานพาหนะ</h4>
+            <div id="dashByVehicleList" class="dash-vehicle-list">
+              <div class="dash-muted">ยังไม่มีข้อมูล</div>
+            </div>
+          </div>
+
+          <div id="dashStatus" class="dash-status dash-muted">พร้อมใช้งาน</div>
+        </div>
+
+
+    <!-- ============================================
+         ADMIN SECTION (CFO Calculation)
+         ============================================ -->
+    <div class="hidden admin-section" id="adminSection">
+      
+      <!-- Progress Steps -->
+      <div class="steps-container">
+         <div class="progress-line" id="progressLine"></div>
+        <div class="step active">
+          <div class="step-number">1</div>
+          <div class="step-label">ข้อมูลทั่วไป</div>
+        </div>
+        <div class="step">
+          <div class="step-number">2</div>
+          <div class="step-label">กรอกข้อมูล</div>
+        </div>
+        <div class="step">
+          <div class="step-number">3</div>
+          <div class="step-label">ผลลัพธ์</div>
+        </div>
+      </div>
+
+      <!-- STEP 1: General Information -->
+      <div class="form-step active" id="adminStep1">
+        <div class="card">
+          <div class="section-header">
+            <h2>📋 ข้อมูลทั่วไป</h2>
+            <button class="btn btn-secondary btn-sm" onclick="backToHome()">← กลับหน้าหลัก</button>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="reportYear">ปี พ.ศ. <span class="required">*</span></label>
+              <select id="reportYear" required>
+                <option value="">เลือกปี</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="reportMonth">เดือน <span class="required">*</span></label>
+              <select id="reportMonth" required>
+                <option value="">เลือกเดือน</option>
+              </select>
+            </div>
+
+            <div class="form-group full-width">
+              <label for="organizationName">ชื่อหน่วยงาน  <span class="required">*</span></label>
+              <input type="text" id="organizationName" placeholder="เช่น กลุ่มบริหารทั่วไป" required>
+            </div>
+
+            <div class="form-group full-width">
+              <label for="reporterName">ชื่อผู้จัดทำรายงาน <span class="required">*</span></label>
+              <input type="text" id="reporterName" placeholder="ชื่อ-นามสกุล" required>
+            </div>
+          </div>
+
+          <div class="button-group">
+            <button class="btn btn-primary" onclick="nextAdminStep(2)">
+              ถัดไป →
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 2: Data Entry -->
+      <div class="form-step" id="adminStep2">
+        <div class="card">
+          <h2>📝 กรอกข้อมูลการปล่อยก๊าซเรือนกระจก</h2>
+<!-- ===== เพิ่มโค้ดบรรทัดนี้เข้ามา ===== -->
+    <div class="report-period-display" id="step2ReportPeriod"></div>
+
+  
+    </div>
+          <div class="info-box">
+            <p><strong>📌 คำแนะนำ:</strong> เลือก Scope ที่ต้องการคำนวณ (สามารถเลือกได้มากกว่า 1 Scope)</p>
+          </div>
+
+          <!-- Scope Selection -->
+          <div class="scope-selection">
+            <h3>🎯 เลือก Scope ที่ต้องการคำนวณ</h3>
+            <div class="scope-select-grid">
+              
+              <button class="scope-select-btn" onclick="toggleScope('scope1')" id="btnScope1">
+                <div class="scope-icon">🔴</div>
+                <div class="scope-info">
+                  <h4>Scope 1</h4>
+                  <p>การปล่อยก๊าซทางตรง</p>
+                  <span class="status-badge" id="scope1Status">รอกรอกข้อมูล</span>
+                </div>
+              </button>
+
+              <button class="scope-select-btn" onclick="toggleScope('scope2')" id="btnScope2">
+                <div class="scope-icon">🟡</div>
+                <div class="scope-info">
+                  <h4>Scope 2</h4>
+                  <p>การใช้พลังงานทางอ้อม</p>
+                  <span class="status-badge" id="scope2Status">รอกรอกข้อมูล</span>
+                </div>
+              </button>
+
+              <button class="scope-select-btn" onclick="toggleScope('scope3')" id="btnScope3">
+                <div class="scope-icon">🟢</div>
+                <div class="scope-info">
+                  <h4>Scope 3</h4>
+                  <p>กิจกรรมทางอ้อมอื่นๆ (14 หมวด)</p>
+                  <span class="status-badge" id="scope3Status">รอกรอกข้อมูล</span>
+                </div>
+              </button>
+
+            </div>
+          </div>
+
+          <!-- ========================================
+               SCOPE 1 FORM
+               ======================================== -->
+          <div class="scope-form hidden" id="adminScope1Form">
+            <div class="scope-header">
+              <h3>🔴 Scope 1: การปล่อยก๊าซทางตรง</h3>
+              <p>รวม 4 แหล่ง: น้ำมันเชื้อเพลิง, น้ำเสีย, สารทำความเย็น, LPG</p>
+            </div>
+
+            <!-- 1. Fuel -->
+            <div class="sub-card">
+              <h4>⛽ 1. น้ำมันเชื้อเพลิง (รถยนต์/รถบัสของหน่วยงาน)</h4>
+              
+              <div class="form-group">
+                <label for="s1_fuel_type">ประเภทเชื้อเพลิง</label>
+                <select id="s1_fuel_type" onchange="calculateScope1Preview()">
+                  <option value="">เลือกประเภท</option>
+                  <option value="diesel">ดีเซล (Diesel)</option>
+                  <option value="gasoline">เบนซิน (Gasoline)</option>
+                  <option value="gasohol_e10">แก๊สโซฮอล์ E10</option>
+                  <option value="gasohol_e20">แก๊สโซฮอล์ E20</option>
+                  <option value="gasohol_e85">แก๊สโซฮอล์ E85</option>
+                  <option value="cng">CNG</option>
+                  <option value="lpg_vehicle">LPG (รถยนต์)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="s1_fuel_amount">ปริมาณ (ลิตร)</label>
+                <input type="number" id="s1_fuel_amount" placeholder="0.00" min="0" step="0.01" oninput="calculateScope1Preview()">
+              </div>
+
+              <div class="preview-box">
+                <p>CO2: <strong><span id="s1_fuel_co2">0.00</span></strong> kg</p>
+                <p>CH4: <strong><span id="s1_fuel_ch4">0.00</span></strong> kg</p>
+                <p>N2O: <strong><span id="s1_fuel_n2o">0.00</span></strong> kg</p>
+              </div>
+            </div>
+
+            <!-- 2. Wastewater -->
+            <div class="sub-card">
+              <h4>💧 2. น้ำเสียจากสุขาภิบาล</h4>
+              
+              <div class="form-group">
+                <label for="s1_wastewater_people">จำนวนคน</label>
+                <input type="number" id="s1_wastewater_people" placeholder="0" min="0" step="1" oninput="calculateScope1Preview()">
+              </div>
+
+              <div class="form-group">
+                <label for="s1_wastewater_days">จำนวนวัน</label>
+                <input type="number" id="s1_wastewater_days" placeholder="0" min="0" step="1" oninput="calculateScope1Preview()">
+              </div>
+
+              <div class="preview-box">
+                <p>CH4: <strong><span id="s1_wastewater_ch4">0.00</span></strong> kg</p>
+                <p>N2O: <strong><span id="s1_wastewater_n2o">0.00</span></strong> kg</p>
+              </div>
+            </div>
+
+            <!-- 3. Refrigerant -->
+            <div class="sub-card">
+              <h4>❄️ 3. สารทำความเย็น (Refrigerant)</h4>
+              
+              <div class="form-group">
+                <label for="s1_refrigerant_type">ประเภทสาร</label>
+                <select id="s1_refrigerant_type" onchange="calculateScope1Preview()">
+                  <option value="">เลือกประเภท</option>
+                  <option value="r22">R-22</option>
+                  <option value="r134a">R-134a</option>
+                  <option value="r410a">R-410A</option>
+                  <option value="r407c">R-407C</option>
+                  <option value="r32">R-32</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="s1_refrigerant_amount">ปริมาณที่รั่วไหล (kg)</label>
+                <input type="number" id="s1_refrigerant_amount" placeholder="0.00" min="0" step="0.01" oninput="calculateScope1Preview()">
+              </div>
+
+              <div class="preview-box">
+                <p>HFCs (CO2e): <strong><span id="s1_refrigerant_hfc">0.00</span></strong> kg</p>
+              </div>
+            </div>
+
+            <!-- 4. LPG -->
+            <div class="sub-card">
+              <h4>🔥 4. LPG (ก๊าซหุงต้ม)</h4>
+              
+              <div class="form-group">
+                <label for="s1_lpg_amount">ปริมาณ (kg)</label>
+                <input type="number" id="s1_lpg_amount" placeholder="0.00" min="0" step="0.01" oninput="calculateScope1Preview()">
+              </div>
+
+              <div class="preview-box">
+                <p>CO2: <strong><span id="s1_lpg_co2">0.00</span></strong> kg</p>
+                <p>CH4: <strong><span id="s1_lpg_ch4">0.00</span></strong> kg</p>
+                <p>N2O: <strong><span id="s1_lpg_n2o">0.00</span></strong> kg</p>
+              </div>
+            </div>
+
+            <!-- Summary Scope 1 -->
+            <div class="scope-summary">
+              <h4>📊 สรุป Scope 1</h4>
+              <div class="summary-grid">
+                <div class="summary-item">
+                  <span>CO2:</span>
+                  <strong><span id="s1_total_co2">0.00</span> kg</strong>
+                </div>
+                <div class="summary-item">
+                  <span>CH4:</span>
+                  <strong><span id="s1_total_ch4">0.00</span> kg</strong>
+                </div>
+                <div class="summary-item">
+                  <span>N2O:</span>
+                  <strong><span id="s1_total_n2o">0.00</span> kg</strong>
+                </div>
+                <div class="summary-item">
+                  <span>HFCs:</span>
+                  <strong><span id="s1_total_hfc">0.00</span> kg</strong>
+                </div>
+                <div class="summary-item total">
+                  <span>รวม CO2e:</span>
+                  <strong><span id="s1_total_co2e">0.00</span> kg</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="button-group">
+              <button class="btn btn-success" onclick="saveScope1()">
+                ✅ บันทึก Scope 1
+              </button>
+            </div>
+          </div>
+
+          <!-- ========================================
+               SCOPE 2 FORM
+               ======================================== -->
+          <div class="scope-form hidden" id="adminScope2Form">
+            <div class="scope-header">
+              <h3>🟡 Scope 2: การใช้พลังงานทางอ้อม</h3>
+              <p>ไฟฟ้าและพลังงานสะอาด</p>
+            </div>
+
+            <!-- 1. Electricity -->
+            <div class="sub-card">
+              <h4>⚡ 1. ไฟฟ้า</h4>
+              
+              <div class="form-group">
+                <label for="s2_electricity_source">แหล่งจ่ายไฟฟ้า</label>
+                <select id="s2_electricity_source" onchange="calculateScope2Preview()">
+                  <option value="mea">กฟน. (MEA)</option>
+                  <option value="pea">กฟภ. (PEA)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="s2_electricity_amount">ปริมาณการใช้ (kWh)</label>
+                <input type="number" id="s2_electricity_amount" placeholder="0.00" min="0" step="0.01" oninput="calculateScope2Preview()">
+              </div>
+
+              <div class="preview-box">
+                <p>CO2: <strong><span id="s2_elec_co2">0.00</span></strong> kg</p>
+                <p>CH4: <strong><span id="s2_elec_ch4">0.00</span></strong> kg</p>
+                <p>N2O: <strong><span id="s2_elec_n2o">0.00</span></strong> kg</p>
+              </div>
+            </div>
+
+            <!-- 2. Solar -->
+            <div class="sub-card" style="background: rgba(76, 175, 80, 0.1); border-left: 4px solid #4CAF50;">
+              <h4>☀️ 2. พลังงานแสงอาทิตย์ (โซล่าเซลล์)</h4>
+              <p style="color: #2E7D32; font-size: 14px; margin-bottom: 10px;">
+                ⚠️ ข้อมูลนี้ใช้สำหรับการแสดงผลเท่านั้น ไม่นับรวมในการปล่อยก๊าซเรือนกระจก
+              </p>
+              
+              <div class="form-group">
+                <label for="s2_solar_amount">ปริมาณที่ผลิตได้ (kWh)</label>
+                <input type="number" id="s2_solar_amount" placeholder="0.00" min="0" step="0.01" oninput="calculateScope2Preview()">
+              </div>
+
+              <div class="preview-box" style="background: white;">
+                <p>☀️ พลังงานสะอาด: <strong><span id="s2_solar_display">0.00</span></strong> kWh</p>
+              </div>
+            </div>
+
+            <!-- Summary Scope 2 -->
+            <div class="scope-summary">
+              <h4>📊 สรุป Scope 2</h4>
+              <div class="summary-grid">
+                <div class="summary-item">
+                  <span>CO2:</span>
+                  <strong><span id="s2_total_co2">0.00</span> kg</strong>
+                </div>
+                <div class="summary-item">
+                  <span>CH4:</span>
+                  <strong><span id="s2_total_ch4">0.00</span> kg</strong>
+                </div>
+                <div class="summary-item">
+                  <span>N2O:</span>
+                  <strong><span id="s2_total_n2o">0.00</span> kg</strong>
+                </div>
+                <div class="summary-item" style="background: rgba(76, 175, 80, 0.1);">
+                  <span>☀️ โซล่าเซลล์:</span>
+                  <strong><span id="s2_total_solar">0.00</span> kWh</strong>
+                </div>
+                <div class="summary-item total">
+                  <span>รวม CO2e:</span>
+                  <strong><span id="s2_total_co2e">0.00</span> kg</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="button-group">
+              <button class="btn btn-success" onclick="saveScope2()">
+                ✅ บันทึก Scope 2
+              </button>
+            </div>
+          </div>
+
+          <!-- ========================================
+               SCOPE 3 FORM (14 Categories)
+               ======================================== -->
+          <div class="scope-form hidden" id="adminScope3Form">
+            <div class="scope-header">
+              <h3>🟢 Scope 3: กิจกรรมทางอ้อมอื่นๆ</h3>
+              <p>รวม 14 หมวดกิจกรรม (ไม่รวมการเดินทางนักเรียน)</p>
+            </div>
+
+            <!-- 1. Waste -->
+            <div class="sub-card">
+              <h4>🗑️ 1. ขยะและของเสีย</h4>
+              
+              <div class="form-group">
+                <label for="s3_waste_general">ขยะทั่วไป (kg)</label>
+                <input type="number" id="s3_waste_general" placeholder="0.00" min="0" step="0.01" oninput="calculateScope3Preview()">
+              </div>
+
+              <div class="form-group">
+                <label for="s3_waste_recycle">ขยะรีไซเคิล (kg)</label>
+                <input type="number" id="s3_waste_recycle" placeholder="0.00" min="0" step="0.01" oninput="calculateScope3Preview()">
+              </div>
+
+              <div class="form-group">
+                <label for="s3_waste_organic">ขยะอินทรีย์ (kg)</label>
+                <input type="number" id="s3_waste_organic" placeholder="0.00" min="0" step="0.01" oninput="calculateScope3Preview()">
+              </div>
+
+              <div class="preview-box">
+                <p>CO2e: <strong><span id="s3_waste_co2e">0.00</span></strong> kg</p>
+              </div>
+            </div>
+
+            <!-- 2. Paper -->
+            <div class="sub-card">
+              <h4>📄 2. กระดาษ</h4>
+              
+              <div class="form-group">
+                <label for="s3_paper_amount">ปริมาณกระดาษ (kg)</label>
+                <input type="number" id="s3_paper_amount" placeholder="0.00" min="0" step="0.01" oninput="calculateScope3Preview()">
+              </div>
+
+              <div class="preview-box">
+                <p>CO2e: <strong><span id="s3_paper_co2e">0.00</span></strong> kg</p>
+              </div>
+            </div>
+
+            <!-- 3. Food -->
+            <div class="sub-card">
+              <h4>🍽️ 3. อาหารและเครื่องดื่ม</h4>
+              
+              <div class="form-group">
+                <label for="s3_food_amount">จำนวนมื้ออาหาร</label>
+                <input type="number" id="s3_food_amount" placeholder="0" min="0" step="1" oninput="calculateScope3Preview()">
+              </div>
+
+              <div class="preview-box">
+                <p>CO2e: <strong><span id="s3_food_co2e">0.00</span></strong> kg</p>
+              </div>
+            </div>
+
+            <!-- 4. Water -->
+            <div class="sub-card">
+              <h4>💧 4. น้ำประปา</h4>
+              
+              <div class="form-group">
+                <label for="s3_water_amount">ปริมาณน้ำ (ลูกบาศก์เมตร)</label>
+                <input type="number" id="s3_water_amount" placeholder="0.00" min="0" step="0.01" oninput="calculateScope3Preview()">
+              </div>
+
+              <div class="preview-box">
+                <p>CO2e: <strong><span id="s3_water_co2e">0.00</span></strong> kg</p>
+              </div>
+            </div>
+
+            <!-- 5. Supplies -->
+            <div class="sub-card">
+              <h4>✏️ 5. อุปกรณ์การเรียน</h4>
+              
+              <div class="form-group">
+                <label for="s3_supplies_amount">มูลค่า (บาท)</label>
+                <input type="number" id="s3_supplies_amount" placeholder="0.00" min="0" step="0.01" oninput="calculateScope3Preview()">
+              </div>
+
+              <div class="preview-box">
+                <p>CO2e: <strong><span id="s3_supplies_co2e">0.00</span></strong> kg</p>
+              </div>
+            </div>
+
+            <!-- 6. Electronics -->
+            <div class="sub-card">
+              <h4>💻 6. อุปกรณ์ไฟฟ้า/อิเล็กทรอนิกส์</h4>
+              
+              <div class="form-group">
+                <label for="s3_electronics_amount">มูลค่า (บาท)</label>
+                <input type="number" id="s3_electronics_amount" placeholder="0.00" min="0" step="0.01" oninput="calculateScope3Preview()">
+              </div>
+
+              <div class="preview-box">
+                <p>CO2e: <strong><span id="s3_electronics_co2e">0.00</span></strong> kg</p>
+              </div>
+            </div>
+
+            <!-- 7. Uniform -->
+            <div class="sub-card">
+              <h4>👔 7. เครื่องแบบนักเรียน</h4>
+              
+              <div class="form-group">
+                <label for="s3_uniform_amount">มูลค่า (บาท)</label>
+                <input type="number" id="s3_uniform_amount" placeholder="0.00" min="0" step="0.01" oninput="calculateScope3Preview()">
+              </div>
+
+              <div class="preview-box">
+                <p>CO2e: <strong><span id="s3_uniform_co2e">0.00</span></strong> kg</p>
+              </div>
+            </div>
+
+            <!-- 8. Books -->
+            <div class="sub-card">
+              <h4>📚 8. หนังสือเรียนและตำรา</h4>
+              
+              <div class="form-group">
+                <label for="s3_books_amount">มูลค่า (บาท)</label>
+                <input type="number" id="s3_books_amount" placeholder="0.00" min="0" step="0.01" oninput="calculateScope3Preview()">
+              </div>
+
+              <div class="preview-box">
+                <p>CO2e: <strong><span id="s3_books_co2e">0.00</span></strong> kg</p>
+              </div>
+            </div>
+
+            <!-- 9. Sports -->
+            <div class="sub-card">
+              <h4>⚽ 9. อุปกรณ์กีฬา</h4>
+              
+              <div class="form-group">
+                <label for="s3_sports_amount">มูลค่า (บาท)</label>
+                <input type="number" id="s3_sports_amount" placeholder="0.00" min="0" step="0.01" oninput="calculateScope3Preview()">
+              </div>
+
+              <div class="preview-box">
+                <p>CO2e: <strong><span id="s3_sports_co2e">0.00</span></strong> kg</p>
+              </div>
+            </div>
+
+            <!-- 10. Teaching -->
+            <div class="sub-card">
+              <h4>🎓 10. สื่อการสอน</h4>
+              
+              <div class="form-group">
+                <label for="s3_teaching_amount">มูลค่า (บาท)</label>
+                <input type="number" id="s3_teaching_amount" placeholder="0.00" min="0" step="0.01" oninput="calculateScope3Preview()">
+              </div>
+
+              <div class="preview-box">
+                <p>CO2e: <strong><span id="s3_teaching_co2e">0.00</span></strong> kg</p>
+              </div>
+            </div>
+
+            <!-- 11. Music -->
+            <div class="sub-card">
+              <h4>🎵 11. เครื่องดนตรี</h4>
+              
+              <div class="form-group">
+                <label for="s3_music_amount">มูลค่า (บาท)</label>
+                <input type="number" id="s3_music_amount" placeholder="0.00" min="0" step="0.01" oninput="calculateScope3Preview()">
+              </div>
+
+              <div class="preview-box">
+                <p>CO2e: <strong><span id="s3_music_co2e">0.00</span></strong> kg</p>
+              </div>
+            </div>
+
+            <!-- 12. Field Trip -->
+            <div class="sub-card">
+              <h4>🚌 12. กิจกรรมทัศนศึกษา</h4>
+              
+              <div class="form-group">
+                <label for="s3_trip_bus">ระยะทางรถบัส (km)</label>
+                <input type="number" id="s3_trip_bus" placeholder="0.00" min="0" step="0.01" oninput="calculateScope3Preview()">
+              </div>
+
+              <div class="form-group">
+                <label for="s3_trip_flight">ระยะทางเครื่องบิน (km)</label>
+                <input type="number" id="s3_trip_flight" placeholder="0.00" min="0" step="0.01" oninput="calculateScope3Preview()">
+              </div>
+
+              <div class="form-group">
+                <label for="s3_trip_hotel">จำนวนคืนที่พัก</label>
+                <input type="number" id="s3_trip_hotel" placeholder="0" min="0" step="1" oninput="calculateScope3Preview()">
+              </div>
+
+              <div class="preview-box">
+                <p>CO2e: <strong><span id="s3_trip_co2e">0.00</span></strong> kg</p>
+              </div>
+            </div>
+
+            <!-- 13. Cleaning -->
+            <div class="sub-card">
+              <h4>🧹 13. บริการทำความสะอาด</h4>
+              
+              <div class="form-group">
+                <label for="s3_cleaning_amount">มูลค่า (บาท)</label>
+                <input type="number" id="s3_cleaning_amount" placeholder="0.00" min="0" step="0.01" oninput="calculateScope3Preview()">
+              </div>
+
+              <div class="preview-box">
+                <p>CO2e: <strong><span id="s3_cleaning_co2e">0.00</span></strong> kg</p>
+              </div>
+            </div>
+
+            <!-- 14. Construction -->
+            <div class="sub-card">
+              <h4>🏗️ 14. การก่อสร้างและซ่อมแซม</h4>
+              
+              <div class="form-group">
+                <label for="s3_construction_amount">มูลค่า (บาท)</label>
+                <input type="number" id="s3_construction_amount" placeholder="0.00" min="0" step="0.01" oninput="calculateScope3Preview()">
+              </div>
+
+              <div class="preview-box">
+                <p>CO2e: <strong><span id="s3_construction_co2e">0.00</span></strong> kg</p>
+              </div>
+            </div>
+
+            <!-- Summary Scope 3 -->
+            <div class="scope-summary">
+              <h4>📊 สรุป Scope 3 (14 หมวด)</h4>
+              <div class="summary-grid scope3-summary">
+                <div class="summary-item full-width">
+                  <span>1. ขยะ:</span>
+                  <strong><span id="s3_waste_display">0.00</span> kg</strong>
+                </div>
+                <div class="summary-item full-width">
+                  <span>2. กระดาษ:</span>
+                  <strong><span id="s3_paper_display">0.00</span> kg</strong>
+                </div>
+                <div class="summary-item full-width">
+                  <span>3. อาหาร:</span>
+                  <strong><span id="s3_food_display">0.00</span> kg</strong>
+                </div>
+                <div class="summary-item full-width">
+                  <span>4. น้ำ:</span>
+                  <strong><span id="s3_water_display">0.00</span> kg</strong>
+                </div>
+                <div class="summary-item full-width">
+                  <span>5. อุปกรณ์การเรียน:</span>
+                  <strong><span id="s3_supplies_display">0.00</span> kg</strong>
+                </div>
+                <div class="summary-item full-width">
+                  <span>6. อิเล็กทรอนิกส์:</span>
+                  <strong><span id="s3_electronics_display">0.00</span> kg</strong>
+                </div>
+                <div class="summary-item full-width">
+                  <span>7. เครื่องแบบ:</span>
+                  <strong><span id="s3_uniform_display">0.00</span> kg</strong>
+                </div>
+                <div class="summary-item full-width">
+                  <span>8. หนังสือ:</span>
+                  <strong><span id="s3_books_display">0.00</span> kg</strong>
+                </div>
+                <div class="summary-item full-width">
+                  <span>9. กีฬา:</span>
+                  <strong><span ids_sports_display">0.00</span> kg</strong>
+                </div>
+                <div class="summary-item full-width">
+                  <span>10. สื่อการสอน:</span>
+                  <strong><span id="s3_teaching_display">0.00</span> kg</strong>
+                </div>
+                <div class="summary-item full-width">
+                  <span>11. ดนตรี:</span>
+                  <strong><span id="s3_music_display">0.00</span> kg</strong>
+                </div>
+                <div class="summary-item full-width">
+                  <span>12. ทัศนศึกษา:</span>
+                  <strong><span id="s3_trip_display">0.00</span> kg</strong>
+                </div>
+                <div class="summary-item full-width">
+                  <span>13. ทำความสะอาด:</span>
+                  <strong><span id="s3_cleaning_display">0.00</span> kg</strong>
+                </div>
+                <div class="summary-item full-width">
+                  <span>14. ก่อสร้าง:</span>
+                  <strong><span id="s3_construction_display">0.00</span> kg</strong>
+                </div>
+                <div class="summary-item total">
+                  <span>รวม CO2e:</span>
+                  <strong><span id="s3_total_co2e">0.00</span> kg</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="button-group">
+              <button class="btn btn-success" onclick="saveScope3()">
+                ✅ บันทึก Scope 3
+              </button>
+            </div>
+          </div>
+
+          <!-- Navigation Buttons -->
+          <div class="button-group" style="margin-top: 40px;">
+            <button class="btn btn-secondary" onclick="prevAdminStep(1)">
+              ← ย้อนกลับ
+            </button>
+            <button class="btn btn-primary" onclick="calculateFinalReport()">
+              คำนวณผลลัพธ์ →
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 3: Results -->
+      <div class="form-step" id="adminStep3">
+        <div class="card">
+          <h2>📊 ผลการคำนวณ Carbon Footprint</h2>
+           <!-- ===== เพิ่มโค้ดบรรทัดนี้เข้ามา ===== -->
+    <div class="report-period-display" id="step3ReportPeriod"></div>
+
+    <!-- Report Header -->
+    <div class="report-header">
+      <div id="reportHeader"></div>
+    </div>
+          <!-- Report Header -->
+          <div class="report-header">
+            <div id="reportHeader"></div>
+          </div>
+
+          <!-- Summary Cards -->
+          <div class="result-summary-cards">
+            <div class="result-card scope1">
+              <div class="result-icon">🔴</div>
+              <h3>Scope 1</h3>
+              <div class="result-value"><span id="result_scope1">0.00</span></div>
+              <div class="result-unit">kgCO2e</div>
+            </div>
+
+            <div class="result-card scope2">
+              <div class="result-icon">🟡</div>
+              <h3>Scope 2</h3>
+              <div class="result-value"><span id="result_scope2">0.00</span></div>
+              <div class="result-unit">kgCO2e</div>
+            </div>
+
+            <div class="result-card scope3">
+              <div class="result-icon">🟢</div>
+              <h3>Scope 3</h3>
+              <div class="result-value"><span id="result_scope3">0.00</span></div>
+              <div class="result-unit">kgCO2e</div>
+            </div>
+
+            <div class="result-card total">
+              <div class="result-icon">🌍</div>
+              <h3>รวมทั้งหมด</h3>
+              <div class="result-value"><span id="result_total">0.00</span></div>
+              <div class="result-unit">kgCO2e</div>
+            </div>
+          </div>
+
+          <!-- Charts -->
+          <div class="charts-container">
+            <div class="chart-card">
+              <h3>📊 สัดส่วนการปล่อยแยกตาม Scope</h3>
+              <canvas id="scopeChart"></canvas>
+            </div>
+
+            <div class="chart-card">
+              <h3>📈 เปรียบเทียบการปล่อยแต่ละ Scope</h3>
+              <canvas id="barChart"></canvas>
+            </div>
+
+            <div class="chart-card">
+              <h3>🎯 การปล่อยแยกตามชนิดก๊าซ (Scope 1+2)</h3>
+              <canvas id="gasTypeChart"></canvas>
+            </div>
+
+            <div class="chart-card full-width">
+              <h3>🟢 รายละเอียด Scope 3 (14 หมวด)</h3>
+              <canvas id="scope3DetailChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Detailed Report -->
+          <div class="detailed-report">
+            <h3>📄 รายงานรายละเอียด</h3>
+            <div id="detailedReportContent"></div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="button-group">
+            <button class="btn btn-secondary" onclick="prevAdminStep(2)">
+              ← แก้ไขข้อมูล
+            </button>
+            <button class="btn btn-info" onclick="exportToExcel()">
+              📥 ส่งออก Excel
+            </button>
+            <button class="btn btn-success" onclick="saveToDatabase()">
+              💾 บันทึกลงฐานข้อมูล
+            </button>
+            <button class="btn btn-primary" onclick="viewHistory()">
+              📊 ดูประวัติ
+            </button>
+            <button class="btn btn-warning" onclick="resetAllData()">
+              🔄 รีเซ็ต
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ============================================
+         History Section
+         ============================================ -->
+    <div class="hidden history-section" id="historySection">
+      <div class="card">
+        <h2>📊 ประวัติการคำนวณ</h2>
+        
+        <div class="filter-container">
+          <div class="form-group">
+            <label for="historyYear">ปี พ.ศ.</label>
+            <select id="historyYear" onchange="filterHistory()">
+              <option value="">ทั้งหมด</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="historyMonth">เดือน</label>
+            <select id="historyMonth" onchange="filterHistory()">
+              <option value="">ทั้งหมด</option>
+              <option value="1">มกราคม</option>
+              <option value="2">กุมภาพันธ์</option>
+              <option value="3">มีนาคม</option>
+              <option value="4">เมษายน</option>
+              <option value="5">พฤษภาคม</option>
+              <option value="6">มิถุนายน</option>
+              <option value="7">กรกฎาคม</option>
+              <option value="8">สิงหาคม</option>
+              <option value="9">กันยายน</option>
+              <option value="10">ตุลาคม</option>
+              <option value="11">พฤศจิกายน</option>
+              <option value="12">ธันวาคม</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="historyTableContainer"></div>
+
+        <div class="chart-card" style="margin-top: 30px;">
+          <h3>📈 กราฟเปรียบเทียบ</h3>
+          <canvas id="historyChart"></canvas>
+        </div>
+
+        <div class="button-group">
+          <button class="btn btn-secondary" onclick="closeHistory()">
+            ← กลับ
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    <p>🎓 มหาวิทยาลัยศิลปากร</p>
+    <p>Carbon Footprint for Organization (CFO) Calculator</p>
+    <p>Based on TGO CFO Methodology | © 2024</p>
+  </div>
+
+  <script src="script_dashboard.js"></script>
+</body>
+</html>
